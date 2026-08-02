@@ -1,8 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import IntelligenceCenter from "./components/IntelligenceCenter";
+import type { OemAnalysis } from "@/lib/oem-analysis";
 
-type View = "overview" | "quality" | "supplier" | "project";
+type View = "overview" | "intelligence" | "quality" | "supplier" | "project";
 type QualityIssue = {
   id: string; title: string; product: string; owner: string; severity: "高" | "中" | "低";
   status: "分析中" | "执行中" | "已关闭"; defectRate: number; rootCause: string; action: string; createdAt: string;
@@ -62,18 +64,39 @@ export default function Home() {
 
   const toast = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(""), 2600); };
 
+  const syncAnalysis = (data: Pick<OemAnalysis, "qualityIssues" | "suppliers" | "projects">) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const newIssues: QualityIssue[] = data.qualityIssues.map((item, index) => ({
+      id: uid(`AIQ${index + 1}`), title: item.title, product: "AI 文件识别", owner: "待指定",
+      severity: item.severity, status: "分析中", defectRate: item.defectRate,
+      rootCause: item.rootCause, action: item.suggestedAction, createdAt: today,
+    }));
+    const newSuppliers: Supplier[] = data.suppliers.map((item, index) => ({
+      id: uid(`AIS${index + 1}`), name: item.name, category: "AI 文件识别",
+      quality: item.score, delivery: item.score, cost: item.score, audit: item.score,
+    }));
+    const newProjects: Project[] = data.projects.map((item, index) => ({
+      id: uid(`AIP${index + 1}`), name: item.name, owner: "待指定", progress: item.progress,
+      due: "待确认", saving: 0, status: item.status, next: item.nextStep,
+    }));
+    if (newIssues.length) setIssues(current => [...newIssues, ...current]);
+    if (newSuppliers.length) setSuppliers(current => [...newSuppliers, ...current]);
+    if (newProjects.length) setProjects(current => [...newProjects, ...current]);
+  };
+
   return (
     <main className="shell">
       <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">OM</span><div><strong>OEM IMPROVE</strong><small>AI 改善经理</small></div></div>
+        <div className="brand"><span className="brand-mark">OM</span><div><strong>OEM IMPROVE</strong><small>AI 改善经理 · V2.0</small></div></div>
         <nav aria-label="主导航">
           <Nav active={view === "overview"} icon="⌂" label="运营总览" onClick={() => setView("overview")} />
+          <Nav active={view === "intelligence"} icon="✦" label="AI 文档中心" onClick={() => setView("intelligence")} />
           <p className="nav-group">独立能力中心</p>
           <Nav active={view === "quality"} icon="◎" label="质量改善助手" count={stats.open} onClick={() => setView("quality")} />
           <Nav active={view === "supplier"} icon="◇" label="供应商管理" count={stats.highRisk} onClick={() => setView("supplier")} />
           <Nav active={view === "project"} icon="↗" label="改善项目经理" count={stats.atRisk} onClick={() => setView("project")} />
         </nav>
-        <div className="sidebar-foot"><span className="pulse" /><div><strong>系统运行正常</strong><small>数据保存在本设备</small></div></div>
+        <div className="sidebar-foot"><span className="pulse" /><div><strong>V2.0 系统运行正常</strong><small>三大台账 + AI 文档中心</small></div></div>
       </aside>
 
       <section className="workspace">
@@ -83,6 +106,7 @@ export default function Home() {
         </header>
 
         {view === "overview" && <Overview stats={stats} issues={issues} suppliers={suppliers} projects={projects} go={setView} />}
+        {view === "intelligence" && <IntelligenceCenter onSync={syncAnalysis} toast={toast} />}
         {view === "quality" && <QualityModule issues={issues} setIssues={setIssues} toast={toast} />}
         {view === "supplier" && <SupplierModule suppliers={suppliers} setSuppliers={setSuppliers} toast={toast} />}
         {view === "project" && <ProjectModule projects={projects} setProjects={setProjects} toast={toast} />}
@@ -92,7 +116,7 @@ export default function Home() {
   );
 }
 
-const titles: Record<View, string> = { overview: "运营总览", quality: "AI 质量改善助手", supplier: "AI 供应商管理助手", project: "AI 改善项目经理" };
+const titles: Record<View, string> = { overview: "运营总览", intelligence: "AI 文档智能中心", quality: "AI 质量改善助手", supplier: "AI 供应商管理助手", project: "AI 改善项目经理" };
 
 function Nav({ active, icon, label, count, onClick }: { active: boolean; icon: string; label: string; count?: number; onClick: () => void }) {
   return <button className={`nav-item ${active ? "active" : ""}`} onClick={onClick}><span className="nav-icon">{icon}</span><span>{label}</span>{count !== undefined && count > 0 && <b>{count}</b>}</button>;
